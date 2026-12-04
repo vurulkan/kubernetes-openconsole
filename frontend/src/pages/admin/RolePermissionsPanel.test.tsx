@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { RolePermissionsPanel } from './RolePermissionsPanel';
+import { RolePermissionsPanel, summarizeRole } from './RolePermissionsPanel';
 import { mockFetch } from '../../test/fetchMock';
 import { expectNoA11yViolations } from '../../test/a11y';
 import type { ClusterListItem } from '../../services/api';
@@ -71,5 +71,13 @@ describe('RolePermissionsPanel add permissions', () => {
       { clusterId: 7, namespace: 'db', resource: 'pods', action: 'get' },
     ]);
     expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
+  });
+});
+
+describe('summarizeRole', () => {
+  it('counts a grant on cluster 0 as all clusters, not as one', () => {
+    expect(summarizeRole([{ namespace: 'a', clusterId: 0 }, { namespace: 'b', clusterId: 0 }])).toEqual({ count: 2, ns: 2, cl: 1, allClusters: true });
+    expect(summarizeRole([{ namespace: 'a', clusterId: 7 }, { namespace: 'a', clusterId: 0 }]).allClusters).toBe(true);
+    expect(summarizeRole([{ namespace: 'a', clusterId: 7 }, { namespace: 'a', clusterId: 8 }])).toEqual({ count: 2, ns: 1, cl: 2, allClusters: false });
   });
 });

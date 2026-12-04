@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Copy, Eye, EyeOff, Lock, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Badge, Button, Modal, Spinner } from './ui';
@@ -11,6 +11,8 @@ type Props = {
   name: string;
   /** secrets:reveal in this namespace — hides the reveal buttons when false. */
   canReveal: boolean;
+  /** The key an env var reads (opened from a drawer): marked and scrolled to. */
+  highlightKey?: string;
   onClose: () => void;
 };
 
@@ -19,7 +21,7 @@ type Revealed = { value: string; encoding: 'text' | 'base64' };
 // Shows a Secret's metadata and key list. Values are never fetched up front:
 // each "Show" click calls the audited reveal endpoint for that one key, and
 // everything revealed is dropped from memory when the modal closes.
-export const SecretModal: React.FC<Props> = ({ open, namespace, name, canReveal, onClose }) => {
+export const SecretModal: React.FC<Props> = ({ open, namespace, name, canReveal, highlightKey, onClose }) => {
   const { t } = useTranslation();
   const [secret, setSecret] = useState<SecretSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -46,6 +48,14 @@ export const SecretModal: React.FC<Props> = ({ open, namespace, name, canReveal,
       cancelled = true;
     };
   }, [open, namespace, name]);
+
+  const keysRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!secret || !highlightKey) return;
+    Array.from(keysRef.current?.querySelectorAll('[data-key]') ?? [])
+      .find((el) => el.getAttribute('data-key') === highlightKey)
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [secret, highlightKey]);
 
   const reveal = async (key: string) => {
     setBusyKey(key);
@@ -134,7 +144,7 @@ export const SecretModal: React.FC<Props> = ({ open, namespace, name, canReveal,
               </div>
             )}
 
-            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div ref={keysRef} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
                 <span>{t('secrets.key')}</span>
                 <span className="text-right">{t('secrets.size')}</span>
@@ -146,7 +156,13 @@ export const SecretModal: React.FC<Props> = ({ open, namespace, name, canReveal,
               {secret.keys.map(({ name: key, size }) => {
                 const shown = revealed[key];
                 return (
-                  <div key={key} className="border-b border-slate-100 px-4 py-2.5 last:border-b-0 dark:border-slate-800/70">
+                  <div
+                    key={key}
+                    data-key={key}
+                    className={`border-b border-slate-100 px-4 py-2.5 last:border-b-0 dark:border-slate-800/70 ${
+                      key === highlightKey ? 'bg-brand-50 dark:bg-brand-500/10' : ''
+                    }`}
+                  >
                     <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3">
                       <span className="truncate font-mono text-[13px] text-slate-900 dark:text-slate-100" title={key}>
                         {key}

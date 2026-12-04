@@ -38,6 +38,16 @@ type Props = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
+
+export type RoleSummary = { count: number; ns: number; cl: number; allClusters: boolean };
+
+/** The role list's line: grants, distinct namespaces, distinct clusters; a grant on cluster 0 covers all. */
+export const summarizeRole = (items: Array<{ namespace: string; clusterId?: number }>): RoleSummary => {
+  const ns = new Set(items.map((p) => p.namespace));
+  const cl = new Set(items.map((p) => p.clusterId ?? 0));
+  return { count: items.length, ns: ns.size, cl: cl.size, allClusters: cl.has(0) };
+};
+
 export const RolePermissionsPanel: React.FC<Props> = ({
   roles,
   clusters,
@@ -78,19 +88,15 @@ export const RolePermissionsPanel: React.FC<Props> = ({
   }, [selectedRoleId, refresh]);
 
   // Role sidebar summary: #perms, distinct namespaces, distinct clusters.
-  const [roleSummaries, setRoleSummaries] = useState<Record<number, { count: number; ns: number; cl: number }>>({});
+  const [roleSummaries, setRoleSummaries] = useState<Record<number, RoleSummary>>({});
   useEffect(() => {
     // Preload summaries for all roles in parallel. Keeps the sidebar numbers
     // honest without clicking into each role; small cost on page open.
     (async () => {
-      const summaries: Record<number, { count: number; ns: number; cl: number }> = {};
+      const summaries: Record<number, RoleSummary> = {};
       await Promise.all(roles.map(async (r) => {
         try {
-          const { items } = await listRolePermissions(r.id);
-          const ns = new Set<string>();
-          const cl = new Set<number>();
-          (items ?? []).forEach((p) => { ns.add(p.namespace); cl.add(p.clusterId ?? 0); });
-          summaries[r.id] = { count: items?.length ?? 0, ns: ns.size, cl: cl.size };
+          summaries[r.id] = summarizeRole((await listRolePermissions(r.id)).items ?? []);
         } catch { /* ignore */ }
       }));
       setRoleSummaries(summaries);
@@ -368,7 +374,9 @@ export const RolePermissionsPanel: React.FC<Props> = ({
                     </span>
                     {summary && (
                       <span className={`text-[10px] ${active ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>
-                        {t('rolePermissions.summary', { perms: summary.count, namespaces: summary.ns, count: summary.cl })}
+                        {summary.allClusters
+                          ? t('rolePermissions.summaryAllClusters', { perms: summary.count, namespaces: summary.ns })
+                          : t('rolePermissions.summary', { perms: summary.count, namespaces: summary.ns, count: summary.cl })}
                       </span>
                     )}
                   </button>

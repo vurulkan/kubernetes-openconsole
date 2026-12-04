@@ -1,6 +1,6 @@
 // The Dashboard's small dialogs: events / ConfigMap data, scale, restart, the
 // pod shell, and the target the YAML editor opens on.
-import React, { Suspense, lazy, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Minus, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Modal, Spinner } from '../../components/ui';
@@ -57,7 +57,11 @@ type InfoKind = 'configmapData' | 'podEvents' | 'deploymentEvents';
 type InfoModalProps = {
   open: boolean;
   subject: { kind: InfoKind; name: string; namespace: string } | null;
-  content: string;
+  /** A ConfigMap's data (null while loading or after an error), shown key by key. */
+  data: Record<string, string> | null;
+  error: string;
+  /** The key an env var reads, marked and scrolled to. */
+  highlight?: string;
   loading: boolean;
   /** Bumped by Refresh: the events list reads again. */
   refreshKey: number;
@@ -72,23 +76,26 @@ type InfoModalProps = {
 export function useInfoModal(namespace: string | null) {
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState<InfoModalProps['subject']>(null);
-  const [content, setContent] = useState('');
+  const [data, setData] = useState<Record<string, string> | null>(null);
+  const [error, setError] = useState('');
+  const [highlight, setHighlight] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const show = async (kind: InfoKind, ns: string, name: string) => {
     setOpen(true);
     setSubject({ kind, name, namespace: ns });
-    setContent('');
+    setData(null);
+    setError('');
     if (kind !== 'configmapData') {
       setRefreshKey((n) => n + 1); // the events list loads itself
       return;
     }
     setLoading(true);
     try {
-      setContent(JSON.stringify((await getConfigMapData(ns, name)).data, null, 2));
+      setData((await getConfigMapData(ns, name)).data ?? {});
     } catch (err) {
-      setContent((err as Error).message);
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -97,14 +104,18 @@ export function useInfoModal(namespace: string | null) {
   const props: InfoModalProps = {
     open,
     subject,
-    content,
+    data,
+    error,
+    highlight,
     loading,
     refreshKey,
     onClose: () => {
       setOpen(false);
       setTimeout(() => {
         setSubject(null);
-        setContent('');
+        setData(null);
+        setError('');
+        setHighlight(undefined);
         setLoading(false);
       }, 50);
     },
@@ -113,16 +124,26 @@ export function useInfoModal(namespace: string | null) {
     },
   };
   return {
-    openConfigMapData: (ns: string, name: string) => show('configmapData', ns, name),
+    /** key: the one an env var reads (from a drawer), marked in the list. */
+    openConfigMapData: (ns: string, name: string, key?: string) => {
+      setHighlight(key);
+      return show('configmapData', ns, name);
+    },
     openEvents: (type: 'pods' | 'deployments', ns: string, name: string) =>
       show(type === 'pods' ? 'podEvents' : 'deploymentEvents', ns, name),
     props,
   };
 }
 
-export const InfoModal: React.FC<InfoModalProps> = ({ open, subject, content, loading, refreshKey, onClose, onRefresh }) => {
+export const InfoModal: React.FC<InfoModalProps> = ({ open, subject, data, error, highlight, loading, refreshKey, onClose, onRefresh }) => {
   const { t } = useTranslation();
-  const preRef = useRef<HTMLPreElement | null>(null);
+  const preRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!data || !highlight) return;
+    Array.from(preRef.current?.querySelectorAll('[data-key]') ?? [])
+      .find((el) => el.getAttribute('data-key') === highlight)
+      ?.scrollIntoView?.({ block: 'start' });
+  }, [data, highlight]);
   // Ctrl/Cmd+A selects the text, not the whole page.
   const selectAll = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'a') return;
@@ -170,14 +191,32 @@ export const InfoModal: React.FC<InfoModalProps> = ({ open, subject, content, lo
           <Spinner size="md" />
         </div>
       ) : (
-        <div className="flex h-full flex-col gap-3">
-          <pre
-            ref={preRef}
-            className="flex-1 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 shadow-inner"
-            style={{ whiteSpace: 'pre' }}
-          >
-            {content || t('common.noData')}
-          </pre>
+        <div ref={preRef} className="flex h-full flex-col gap-3 overflow-auto">
+          {error ? (
+            <Alert severity="error">{error}</Alert>
+          ) : !data || !Object.keys(data).length ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('common.noData')}</p>
+          ) : (
+            // One block per key, the value as stored: real line breaks, long lines wrapped.
+            Object.entries(data).map(([key, value]) => (
+              <section key={key} data-key={key} aria-current={key === highlight || undefined} className="flex flex-col gap-1">
+                <h3
+                  className={`font-mono text-xs font-semibold ${
+                    key === highlight ? 'text-brand-600 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {key}
+                </h3>
+                <pre
+                  className={`whitespace-pre-wrap break-words rounded-lg border-2 bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-100 [overflow-wrap:anywhere] ${
+                    key === highlight ? 'border-brand-400' : 'border-slate-800'
+                  }`}
+                >
+                  {value}
+                </pre>
+              </section>
+            ))
+          )}
         </div>
       )}
     </Modal>
