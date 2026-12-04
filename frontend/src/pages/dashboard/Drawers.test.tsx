@@ -31,7 +31,14 @@ const pod = {
 
 const deployment = {
   metadata: { name: 'web', namespace: 'team-a', resourceVersion: '5', annotations: { 'deployment.kubernetes.io/revision': '2' } },
-  spec: { replicas: 1, template: { spec: { containers: [{ name: 'app', image: 'web:1.2' }] } } },
+  spec: {
+    replicas: 1,
+    template: {
+      spec: {
+        containers: [{ name: 'app', image: 'web:1.2', env: [{ name: 'MODE', valueFrom: { configMapKeyRef: { name: 'web-cfg', key: 'mode' } } }] }],
+      },
+    },
+  },
   status: { replicas: 1, readyReplicas: 0, updatedReplicas: 1 },
 };
 
@@ -98,6 +105,62 @@ describe('PodDrawer', () => {
   });
 });
 
+describe('PodDrawer env and mounts', () => {
+  it('names each source, masks literals and links ConfigMaps it may read', async () => {
+    mockFetch([
+      ['/metrics/', () => ({ source: 'memory', points: [] })],
+      ['GET /api/namespaces/team-a/', () => ({ items: [] })],
+    ]);
+    const onOpenConfigMap = vi.fn();
+    const withConfig = {
+      ...pod,
+      spec: {
+        ...pod.spec,
+        containers: [
+          {
+            name: 'app',
+            image: 'web:1.2',
+            env: [
+              { name: 'LOG_LEVEL', value: 'debug' },
+              { name: 'DB_HOST', valueFrom: { configMapKeyRef: { name: 'app-cfg', key: 'db.host' } } },
+              { name: 'DB_PASS', valueFrom: { secretKeyRef: { name: 'db', key: 'password' } } },
+            ],
+            envFrom: [{ configMapRef: { name: 'shared' }, prefix: 'X_' }],
+            volumeMounts: [{ name: 'cfg', mountPath: '/etc/app', readOnly: true }],
+          },
+        ],
+        volumes: [{ name: 'cfg', configMap: { name: 'app-cfg' } }],
+      },
+    };
+    render(
+      <PodDrawer
+        pod={withConfig}
+        namespace="team-a"
+        canExec={false}
+        onClose={() => {}}
+        onShell={() => {}}
+        onYaml={() => {}}
+        onOpenOwner={() => {}}
+        metrics={null}
+        onOpenConfigMap={onOpenConfigMap}
+      />,
+    );
+    // A literal starts masked; the eye shows it.
+    expect(screen.queryByText('debug')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the value of LOG_LEVEL' }));
+    expect(screen.getByText('debug')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide the value of LOG_LEVEL' })).toHaveAttribute('aria-pressed', 'true');
+    // ConfigMap names open its data with the env var's key; a Secret without onOpenSecret stays text.
+    fireEvent.click(screen.getAllByRole('button', { name: 'app-cfg' })[0]);
+    expect(onOpenConfigMap).toHaveBeenCalledWith({ kind: 'ConfigMap', name: 'app-cfg', key: 'db.host' });
+    expect(screen.queryByRole('button', { name: 'db' })).toBeNull();
+    expect(screen.getByText('db')).toBeInTheDocument();
+    expect(screen.getByText('/etc/app')).toBeInTheDocument();
+    expect(screen.getByText(/prefix X_/)).toBeInTheDocument();
+    await expectNoA11yViolations(document.body);
+  });
+});
+
 describe('DeploymentDrawer', () => {
   it('lists its own pods and revisions, and flags failing pods', async () => {
     mockFetch([
@@ -132,6 +195,9 @@ describe('DeploymentDrawer', () => {
         metrics={{ available: false, reason: 'metrics_server_missing', items: [] }}
       />,
     );
+    // The template's env, with its source; no ConfigMap link without onOpenConfigMap.
+    expect(screen.getByText('MODE')).toBeInTheDocument();
+    expect(screen.getByText('web-cfg')).not.toHaveAttribute('type');
     expect(await screen.findByText('1 pod failing')).toBeInTheDocument();
     expect(screen.queryByText('other-1')).not.toBeInTheDocument();
     expect(await screen.findByText('web:1.1')).toBeInTheDocument();

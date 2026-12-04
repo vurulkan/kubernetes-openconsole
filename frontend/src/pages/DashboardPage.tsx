@@ -5,6 +5,7 @@ import LiveEventsPanel from '../components/LiveEventsPanel';
 import { LogViewer, type LogTarget } from '../components/LogViewer';
 import SecretModal from '../components/SecretModal';
 import { PodDrawer } from './dashboard/PodDrawer';
+import type { ObjectRef } from '../utils/containerConfig';
 import { WorkloadDrawer } from './dashboard/WorkloadDrawer';
 import { usePodMetrics } from '../hooks/usePodMetrics';
 import YamlEditModal, { YamlEditTarget } from '../components/YamlEditModal';
@@ -141,9 +142,12 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
   // Pod, workload and job logs all need pods:logs; without it no Logs button.
   const canPodLogs = (allowedResources.pods ?? []).includes('logs');
   const canRevealSecrets = (allowedResources.secrets ?? []).includes('reveal');
+  // Drawer links to a ConfigMap's data / a Secret's keys need get on them.
+  const canGetConfigMaps = (allowedResources.configmaps ?? []).includes('get');
+  const canGetSecrets = (allowedResources.secrets ?? []).includes('get');
   const canEditSecrets = (allowedResources.secrets ?? []).includes('edit');
-  // Secret whose keys modal is open (null = closed).
-  const [secretTarget, setSecretTarget] = useState<string | null>(null);
+  // Secret whose keys modal is open (null = closed); key = the one a drawer's env var reads.
+  const [secretTarget, setSecretTarget] = useState<{ name: string; key?: string } | null>(null);
   const shell = useShell();
   // Detail drawer. obj is a snapshot for objects not in the current tab (a pod opened from its deployment).
   const [detail, setDetail] = useState<{ kind: 'pods' | WorkloadKind; name: string; obj?: Record<string, unknown> } | null>(null);
@@ -447,7 +451,7 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
     metrics,
     failingByOwner,
     openConfigMapDataModal: info.openConfigMapData,
-    openSecretModal: (name) => setSecretTarget(name),
+    openSecretModal: (name) => setSecretTarget({ name }),
     canEditSecrets,
     openDeploymentLogs: canPodLogs ? openDeploymentLogs : undefined,
     openJobLogs: canPodLogs ? openJobLogs : undefined,
@@ -467,6 +471,13 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
       onSearch={setNamespaceSearch}
     />
   );
+
+  const drawerLinks = {
+    onOpenConfigMap: canGetConfigMaps
+      ? (r: ObjectRef) => void info.openConfigMapData(selectedNamespace ?? '', r.name, r.key)
+      : undefined,
+    onOpenSecret: canGetSecrets ? (r: ObjectRef) => setSecretTarget({ name: r.name, key: r.key }) : undefined,
+  };
 
   return (
     <Layout user={user} panel={namespacePanel} panelTitle={t('nav.namespaces')} liveEvents={{ open: eventsOpen, connected: eventsLive }}>
@@ -620,6 +631,7 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
           onShell={shell.openShell}
           onYaml={(name) => openYamlModal('pods', selectedNamespace ?? '', name)}
           metrics={metrics}
+          {...drawerLinks}
           onOpenNode={user.isAdmin ? (node) => navigate(`/nodes?node=${encodeURIComponent(node)}`) : undefined}
           onOpenOwner={(kind, name) =>
             getWorkload(kind, selectedNamespace ?? '', name)
@@ -636,6 +648,7 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
           canRestart={canRestartDeployments}
           canScale={detail.kind === 'statefulsets' ? canScaleStatefulSets : canScaleDeployments}
           metrics={metrics}
+          {...drawerLinks}
           onClose={() => setDetail(null)}
           onOpenPod={(pod) => setDetail({ kind: 'pods', name: pod.metadata?.name ?? '', obj: pod })}
           onLogs={canPodLogs ? (name) => openDeploymentLogs(selectedNamespace ?? '', name) : undefined}
@@ -654,7 +667,8 @@ const DashboardPage: React.FC<{ user: User }> = ({ user }) => {
         open={secretTarget !== null}
         onClose={() => setSecretTarget(null)}
         namespace={selectedNamespace ?? ''}
-        name={secretTarget ?? ''}
+        name={secretTarget?.name ?? ''}
+        highlightKey={secretTarget?.key}
         canReveal={canRevealSecrets}
       />
 

@@ -232,6 +232,8 @@ func (s *Server) handleConfigMapData(w http.ResponseWriter, r *http.Request) {
 		writeReadError(w, r, err, "configmaps")
 		return
 	}
+	// The values are the read, as in the YAML view (2.26 and before did not record it).
+	s.auditRead(r, audit.VerbGet, "configmaps", namespace, item.Name)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"data": item.Data})
 }
 

@@ -379,7 +379,8 @@ describe('DashboardPage events and data modal', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Data' }));
     const dialog = await screen.findByRole('dialog', { name: 'ConfigMap Data · cfg' });
-    expect(await within(dialog).findByText(/"mode": "fast"/)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('heading', { name: 'mode' })).toBeInTheDocument();
+    expect(within(dialog).getByText('fast')).toBeInTheDocument();
     fail = true;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Refresh' }));
     expect(await within(dialog).findByText('nope')).toBeInTheDocument();

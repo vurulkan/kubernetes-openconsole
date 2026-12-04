@@ -109,3 +109,40 @@ describe('UserApiAccessField', () => {
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/users/7/revoke-api-keys'))).toBe(true);
   });
 });
+
+describe('ApiKeysSection clusters and details', () => {
+  it('names each key\'s clusters in the admin\'s order and opens a key\'s details', async () => {
+    mockFetch([
+      [
+        'GET /api/admin/api-keys',
+        () => ({
+          items: [
+            key({ id: 1, name: 'every', clusters: [0] }),
+            key({ id: 2, name: 'two', clusters: [3, 7], grants: ['pods:list', 'pods:exec', 'secrets:get'], note: 'for ci' }),
+            key({ id: 3, name: 'stale', clusters: [9] }),
+          ],
+        }),
+      ],
+      ['GET /api/admin/clusters', () => ({ items: [{ id: 7, name: 'prod' }, { id: 3, name: 'dev' }] })],
+    ]);
+    render(
+      <ConfirmProvider>
+        <ApiKeysSection users={[]} />
+      </ConfirmProvider>,
+    );
+    const row = async (name: string) => (await screen.findByText(name)).closest('tr')!;
+    expect(within(await row('every')).getByText('All')).toBeInTheDocument();
+    expect(await within(await row('two')).findByText('prod, dev')).toBeInTheDocument();
+    expect(within(await row('stale')).getByText('#9')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('two'));
+    const drawer = await screen.findByRole('dialog', { name: 'two' });
+    expect(within(drawer).getByText('for ci')).toBeInTheDocument();
+    expect(within(drawer).getByText('prod, dev')).toBeInTheDocument();
+    expect(within(drawer).getByText('team-a')).toBeInTheDocument();
+    // exec: the badge, and the grant itself marked.
+    expect(within(drawer).getAllByText('exec').some((el) => el.classList.contains('text-rose-600'))).toBe(true);
+    expect(within(drawer).getByRole('button', { name: /Revoke/ })).toBeInTheDocument();
+    await expectNoA11yViolations(drawer);
+  });
+});

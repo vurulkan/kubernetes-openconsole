@@ -157,3 +157,17 @@ func TestPodLogsDefaultContainer(t *testing.T) {
 		}
 	}
 }
+
+// The ConfigMap data dialog (also opened from a drawer's env link) records the read like the YAML view.
+func TestConfigMapDataAudited(t *testing.T) {
+	e := newTestEnv(t)
+	_, admin := e.user("root", true)
+	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "app-cfg", Namespace: "team-a"}, Data: map[string]string{"k": "v"}}
+	if err := e.client.Tracker().Add(cm); err != nil {
+		t.Fatal(err)
+	}
+	e.expect("GET", "/api/namespaces/team-a/configmaps/app-cfg/data", admin, nil, http.StatusOK)
+	if got := e.waitAudit("configmap.get.success", "app-cfg"); got.Namespace != "team-a" || got.Verb != "get" {
+		t.Fatalf("data read = %+v", got)
+	}
+}

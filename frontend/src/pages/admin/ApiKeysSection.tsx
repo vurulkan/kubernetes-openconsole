@@ -5,9 +5,10 @@ import Combobox from '../../components/Combobox';
 import { confirm } from '../../components/ConfirmDialog';
 import { Column, DataTable, IconButton } from '../../components/DataTable';
 import { Alert, Badge, Button, Checkbox, NativeSelect } from '../../components/ui';
-import { adminRevokeApiKey, exportApiKeysCsv, listAllApiKeys, type AdminApiKey, type User } from '../../services/api';
+import { adminRevokeApiKey, exportApiKeysCsv, listAllApiKeys, listClustersAdmin, type AdminApiKey, type ClusterListItem, type User } from '../../services/api';
 import { ExpiryBadge, dangerous } from '../apikeys/ApiKeyParts';
 import { formatDateTime } from '../../utils/format';
+import { ApiKeyDrawer } from './ApiKeyDrawer';
 
 type Status = '' | AdminApiKey['status'];
 
@@ -25,6 +26,8 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
   const [exec, setExec] = useState(false);
   const [adminApi, setAdminApi] = useState(false);
   const [outside, setOutside] = useState(false);
+  const [clusters, setClusters] = useState<ClusterListItem[]>([]);
+  const [openId, setOpenId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,6 +40,24 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    // Names for the Clusters column, in the admin's order; without them the ids show.
+    listClustersAdmin()
+      .then((r) => setClusters(r.items))
+      .catch(() => undefined);
+  }, []);
+
+  /** A key's clusters by name in the admin's order; 0 = all, a deleted cluster as #id. */
+  const clusterNames = (k: AdminApiKey) =>
+    k.clusters.includes(0)
+      ? [t('apiKeys.allClusters')]
+      : [...k.clusters]
+          .sort((a, b) => {
+            const ia = clusters.findIndex((c) => c.id === a);
+            const ib = clusters.findIndex((c) => c.id === b);
+            return (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib) || a - b;
+          })
+          .map((id) => clusters.find((c) => c.id === id)?.name ?? `#${id}`);
 
   const rows = useMemo(
     () =>
@@ -98,6 +119,12 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
       key: 'prefix',
       header: t('apiKeys.key'),
       cell: (k) => <code className="font-mono text-xs text-slate-700 dark:text-slate-300">{k.prefix}…</code>,
+    },
+    {
+      key: 'clusters',
+      header: t('adminApiKeys.clusters'),
+      sortValue: (k) => clusterNames(k).join(', ').toLowerCase(),
+      cell: (k) => <span className="text-xs text-slate-700 dark:text-slate-200">{clusterNames(k).join(', ')}</span>,
     },
     {
       key: 'scope',
@@ -191,8 +218,18 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
         rows={rows}
         columns={columns}
         rowKey={(k) => k.id}
+        onRowClick={(k) => setOpenId(k.id)}
         sortStorageKey="adminApiKeysSort"
         emptyMessage={keys === null ? t('common.loading') : t('adminApiKeys.empty')}
+      />
+      <ApiKeyDrawer
+        apiKey={keys?.find((k) => k.id === openId) ?? null}
+        clusterNames={(() => {
+          const k = keys?.find((x) => x.id === openId);
+          return k ? clusterNames(k) : [];
+        })()}
+        onRevoke={(k) => void revoke(k)}
+        onClose={() => setOpenId(null)}
       />
     </div>
   );
