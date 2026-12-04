@@ -63,7 +63,7 @@ const Literal: React.FC<{ name: string; value: string }> = ({ name, value }) => 
   return (
     <span className="inline-flex max-w-full items-start gap-1.5">
       <span className={muted}>{t('dashboard.detail.literal')}</span>
-      <span className="min-w-0 break-all">{shown ? value || '""' : '••••'}</span>
+      {/* Before the value, so the toggle stays put when the value's width changes. */}
       <button
         type="button"
         aria-label={label}
@@ -74,6 +74,7 @@ const Literal: React.FC<{ name: string; value: string }> = ({ name, value }) => 
       >
         {shown ? <EyeOff size={12} /> : <Eye size={12} />}
       </button>
+      <span className="min-w-0 break-all">{shown ? value || '""' : '••••'}</span>
     </span>
   );
 };
