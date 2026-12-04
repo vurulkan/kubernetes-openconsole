@@ -136,7 +136,7 @@ describe('AdminPage tabs', () => {
     customization: [],
     audit: ['/api/admin/audit-logs', '/api/admin/audit-logs/facets'],
     sessions: ['/api/admin/sessions'],
-    'api-keys': ['/api/admin/api-keys', '/api/admin/users'],
+    'api-keys': ['/api/admin/api-keys', '/api/admin/clusters', '/api/admin/users'],
     recordings: ['/api/admin/recordings', '/api/admin/recordings/settings'],
     backups: ['/api/admin/backups'],
   };

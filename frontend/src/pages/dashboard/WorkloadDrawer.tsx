@@ -21,6 +21,7 @@ import { podOwner, podStatus } from '../../utils/podStatus';
 import type { PodObject, WorkloadObject } from '../../utils/kubeTypes';
 import { Conditions, Empty, Events, Fields, Section } from './DetailParts';
 import { RestartHistory } from './RestartHistory';
+import { ContainerConfig, type OpenRef } from './ContainerConfig';
 
 /** Owner kind of each drawer kind, as podOwner() writes it. */
 export const KIND: Record<WorkloadKind, string> = {
@@ -43,6 +44,9 @@ type Props = {
   onRestart: (name: string) => void;
   onScale: (name: string, current: number) => void;
   metrics: MetricsSnapshot | null;
+  /** Open a ConfigMap's data / a Secret's keys over the drawer; unset without configmaps:get / secrets:get. */
+  onOpenConfigMap?: OpenRef;
+  onOpenSecret?: OpenRef;
 };
 
 /** Desired / updated / ready / available, which the three kinds name differently. */
@@ -98,6 +102,8 @@ export const WorkloadDrawer: React.FC<Props> = ({
   onRestart,
   onScale,
   metrics,
+  onOpenConfigMap,
+  onOpenSecret,
 }) => {
   const { t } = useTranslation();
   const name = workload?.metadata?.name ?? '';
@@ -319,6 +325,37 @@ export const WorkloadDrawer: React.FC<Props> = ({
             )}
           </Section>
         )}
+
+        <Section title={t('dashboard.detail.containers')}>
+          <div className="flex flex-col gap-3">
+            {[
+              ...(spec.template?.spec?.initContainers ?? []).map((c) => ({ c, init: true })),
+              ...(spec.template?.spec?.containers ?? []).map((c) => ({ c, init: false })),
+            ].map(({ c, init }) => (
+              <div key={c.name} className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                <div className="flex min-w-0 items-baseline justify-between gap-2">
+                  <span className="font-mono text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                    {c.name}
+                    {init && (
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        init
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0 truncate font-mono text-xs text-slate-500 dark:text-slate-400" title={c.image}>
+                    {c.image}
+                  </span>
+                </div>
+                <ContainerConfig
+                  container={c}
+                  volumes={spec.template?.spec?.volumes}
+                  onOpenConfigMap={onOpenConfigMap}
+                  onOpenSecret={onOpenSecret}
+                />
+              </div>
+            ))}
+          </div>
+        </Section>
 
         <Section title={t('dashboard.detail.conditions')}>
           <Conditions items={st.conditions} />

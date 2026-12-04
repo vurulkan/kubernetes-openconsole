@@ -13,6 +13,7 @@ import { ageShort } from '../../utils/age';
 import { exitCodeHint, exitLabel, podOwner, podStatus, type ContainerStatus, type Termination } from '../../utils/podStatus';
 import type { ContainerSpec, PodObject, Probe } from '../../utils/kubeTypes';
 import { Conditions, Empty, Events, Fields, Section } from './DetailParts';
+import { ContainerConfig, type OpenRef } from './ContainerConfig';
 
 type Props = {
   pod: PodObject | null;
@@ -28,6 +29,9 @@ type Props = {
   /** Opens the node's drawer on the Nodes screen; admins only (unset otherwise). */
   onOpenNode?: (name: string) => void;
   metrics: MetricsSnapshot | null;
+  /** Open a ConfigMap's data / a Secret's keys over the drawer; unset without configmaps:get / secrets:get. */
+  onOpenConfigMap?: OpenRef;
+  onOpenSecret?: OpenRef;
 };
 
 const DRAWER_KIND: Record<string, WorkloadKind> = { Deployment: 'deployments', StatefulSet: 'statefulsets', DaemonSet: 'daemonsets' };
@@ -66,7 +70,7 @@ const TerminationBox: React.FC<{ term: Termination }> = ({ term }) => {
   );
 };
 
-export const PodDrawer: React.FC<Props> = ({ pod, namespace, canExec, onClose, onLogs, onShell, onYaml, onOpenOwner, onOpenNode, metrics }) => {
+export const PodDrawer: React.FC<Props> = ({ pod, namespace, canExec, onClose, onLogs, onShell, onYaml, onOpenOwner, onOpenNode, metrics, onOpenConfigMap, onOpenSecret }) => {
   const { t } = useTranslation();
   if (!pod) return null;
   const name = pod.metadata?.name ?? '';
@@ -211,6 +215,7 @@ export const PodDrawer: React.FC<Props> = ({ pod, namespace, canExec, onClose, o
                         .map((p) => [t(`dashboard.detail.${p}`), probeText(c[p])] as [string, React.ReactNode]),
                     ]}
                   />
+                  <ContainerConfig container={c} volumes={pod.spec?.volumes} onOpenConfigMap={onOpenConfigMap} onOpenSecret={onOpenSecret} />
                   {term && <TerminationBox term={term} />}
                 </div>
               );

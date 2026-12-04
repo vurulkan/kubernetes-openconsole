@@ -27,9 +27,47 @@ export type Probe = {
   exec?: { command?: string[] };
 };
 
+type KeyRef = { name?: string; key?: string; optional?: boolean };
+export type EnvVar = {
+  name: string;
+  value?: string;
+  valueFrom?: {
+    configMapKeyRef?: KeyRef;
+    secretKeyRef?: KeyRef;
+    fieldRef?: { fieldPath?: string };
+    resourceFieldRef?: { resource?: string; containerName?: string };
+  };
+};
+export type EnvFromSource = {
+  prefix?: string;
+  configMapRef?: { name?: string; optional?: boolean };
+  secretRef?: { name?: string; optional?: boolean };
+};
+export type VolumeMount = { name: string; mountPath: string; readOnly?: boolean; subPath?: string; subPathExpr?: string };
+type ProjectedSource = {
+  configMap?: { name?: string };
+  secret?: { name?: string };
+  serviceAccountToken?: unknown;
+  downwardAPI?: unknown;
+  clusterTrustBundle?: unknown;
+};
+/** A pod volume; only the sources the drawer names are typed, the rest are read by key. */
+export type Volume = {
+  name: string;
+  configMap?: { name?: string; optional?: boolean };
+  secret?: { secretName?: string; optional?: boolean };
+  persistentVolumeClaim?: { claimName?: string; readOnly?: boolean };
+  hostPath?: { path?: string };
+  emptyDir?: { medium?: string };
+  projected?: { sources?: ProjectedSource[] };
+} & Record<string, unknown>;
+
 export type ContainerSpec = {
   name: string;
   image?: string;
+  env?: EnvVar[];
+  envFrom?: EnvFromSource[];
+  volumeMounts?: VolumeMount[];
   restartPolicy?: string;
   resources?: { requests?: Record<string, string>; limits?: Record<string, string> };
   livenessProbe?: Probe;
@@ -39,7 +77,7 @@ export type ContainerSpec = {
 
 export type PodObject = {
   metadata?: ObjectMeta;
-  spec?: { nodeName?: string; containers?: ContainerSpec[]; initContainers?: ContainerSpec[] };
+  spec?: { nodeName?: string; containers?: ContainerSpec[]; initContainers?: ContainerSpec[]; volumes?: Volume[] };
   status?: {
     phase?: string;
     reason?: string;
@@ -61,7 +99,7 @@ export type WorkloadObject = {
     replicas?: number;
     strategy?: { type?: string; rollingUpdate?: RollingUpdate };
     updateStrategy?: { type?: string; rollingUpdate?: RollingUpdate };
-    template?: { spec?: { containers?: ContainerSpec[] } };
+    template?: { spec?: { containers?: ContainerSpec[]; initContainers?: ContainerSpec[]; volumes?: Volume[] } };
   };
   status?: {
     replicas?: number;
