@@ -190,6 +190,7 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
     },
   ];
 
+  const openKey = keys?.find((k) => k.id === openId) ?? null;
   const owners = useMemo(() => [...new Set([...(keys ?? []).map((k) => k.owner), ...users.map((u) => u.username)])].sort(), [keys, users]);
 
   return (
@@ -223,11 +224,8 @@ export const ApiKeysSection: React.FC<{ users: User[] }> = ({ users }) => {
         emptyMessage={keys === null ? t('common.loading') : t('adminApiKeys.empty')}
       />
       <ApiKeyDrawer
-        apiKey={keys?.find((k) => k.id === openId) ?? null}
-        clusterNames={(() => {
-          const k = keys?.find((x) => x.id === openId);
-          return k ? clusterNames(k) : [];
-        })()}
+        apiKey={openKey}
+        clusterNames={openKey ? clusterNames(openKey) : []}
         onRevoke={(k) => void revoke(k)}
         onClose={() => setOpenId(null)}
       />

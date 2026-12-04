@@ -11,7 +11,7 @@ import { Fields, Section } from '../dashboard/DetailParts';
 import { ExpiryBadge, dangerous } from '../apikeys/ApiKeyParts';
 
 /** "pods: list, get, exec": a key's grants by resource, in the order they come. */
-export const grantsByResource = (grants: string[]): Array<[string, string[]]> => {
+const grantsByResource = (grants: string[]): Array<[string, string[]]> => {
   const out = new Map<string, string[]>();
   for (const g of grants) {
     const [resource, action] = g.split(':');
@@ -19,8 +19,6 @@ export const grantsByResource = (grants: string[]): Array<[string, string[]]> =>
   }
   return [...out];
 };
-
-const RISKY = new Set(['pods:exec', 'secrets:reveal']);
 
 export const ApiKeyDrawer: React.FC<{
   apiKey: AdminApiKey | null;
@@ -97,7 +95,8 @@ export const ApiKeyDrawer: React.FC<{
                       <span
                         key={a}
                         className={
-                          RISKY.has(`${resource}:${a}`) || a === 'edit' ? 'font-semibold text-rose-600 dark:text-rose-300' : ''
+                          // The same grants dangerous() badges.
+                          dangerous([`${resource}:${a}`], false).length ? 'font-semibold text-rose-600 dark:text-rose-300' : ''
                         }
                       >
                         {a}
