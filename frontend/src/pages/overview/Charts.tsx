@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { formatClock } from '../../utils/format';
+import { formatChartTime, formatClock } from '../../utils/format';
+import { MidnightMarks } from '../../components/Usage';
 
 /**
  * A stat tile's trend: one 2px line in the de-emphasis gray, the latest point in the accent.
@@ -51,6 +52,8 @@ export const HourlyBars: React.FC<{
   const bw = Math.min(24, slot - 2);
   const y = (v: number) => PAD.t + (1 - v / max) * (H - PAD.t - PAD.b);
   const hourText = (i: number) => formatClock((hourStart + i * 3600) * 1000);
+  // Tooltip and table: with the date for an hour that isn't today.
+  const hourSpan = (i: number) => `${formatChartTime((hourStart + i * 3600) * 1000)}–${hourText(i + 1)}`;
   const pick = (clientX: number) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
@@ -63,7 +66,7 @@ export const HourlyBars: React.FC<{
       <figcaption className="flex items-baseline justify-between text-xs">
         <span className="font-medium text-slate-700 dark:text-slate-200">{title}</span>
         <span className="font-mono text-slate-500 dark:text-slate-400" aria-live="polite">
-          {h !== null ? `${hourText(h)}–${hourText(h + 1)} · ${valueLabel(counts[h])}` : ''}
+          {h !== null ? `${hourSpan(h)} · ${valueLabel(counts[h])}` : ''}
         </span>
       </figcaption>
       <svg
@@ -87,6 +90,14 @@ export const HourlyBars: React.FC<{
         <line x1={PAD.l} x2={W - PAD.r} y1={y(max)} y2={y(max)} className="stroke-slate-200 dark:stroke-slate-800" strokeWidth={1} />
         <text x={PAD.l - 6} y={y(max) + 3} textAnchor="end" fontSize={10} className="fill-slate-500 dark:fill-slate-400">{max}</text>
         <text x={PAD.l - 6} y={y(0) + 3} textAnchor="end" fontSize={10} className="fill-slate-500 dark:fill-slate-400">0</text>
+        <MidnightMarks
+          from={hourStart * 1000}
+          to={(hourStart + counts.length * 3600) * 1000}
+          x={(ms) => PAD.l + ((ms / 1000 - hourStart) / 3600) * slot}
+          top={PAD.t}
+          bottom={y(0)}
+          right={W - PAD.r}
+        />
         {counts.map((n, i) => {
           const cx = PAD.l + i * slot + slot / 2;
           const top = y(n);
@@ -114,7 +125,7 @@ export const HourlyBars: React.FC<{
         <tbody>
           {counts.map((n, i) => (
             <tr key={i}>
-              <th scope="row">{hourText(i)}</th>
+              <th scope="row">{hourSpan(i)}</th>
               <td>{valueLabel(n)}</td>
             </tr>
           ))}

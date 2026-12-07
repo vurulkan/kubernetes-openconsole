@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UsageHistory } from '../services/api';
-import { formatCpu, formatMem, formatClock } from '../utils/format';
+import { formatChartTime, formatCpu, formatDate, formatMem, midnightsBetween } from '../utils/format';
 import { Spinner } from './ui';
 
 type Kind = 'cpu' | 'mem';
@@ -78,8 +78,37 @@ const W = 560;
 const H = 120;
 const PAD = { l: 44, r: 8, t: 8, b: 18 };
 
-const clock = (t: number) =>
-  formatClock(t * 1000);
+const clock = (t: number) => formatChartTime(t * 1000);
+
+/**
+ * A dashed line where a chart crosses midnight, labelled with the day that starts there:
+ * the whole date for one crossing, the day of the month for several (7d). No label within
+ * 64 px of the right edge (the limit label is there; the axis and tooltip carry the date).
+ */
+export const MidnightMarks: React.FC<{
+  from: number;
+  to: number;
+  x: (ms: number) => number;
+  top: number;
+  bottom: number;
+  right: number;
+}> = ({ from, to, x, top, bottom, right }) => {
+  const marks = midnightsBetween(from, to);
+  return (
+    <>
+      {marks.map((m) => (
+        <g key={m} aria-hidden="true">
+          <line x1={x(m)} x2={x(m)} y1={top} y2={bottom} className="stroke-slate-300 dark:stroke-slate-600" strokeWidth={1} strokeDasharray="2 3" />
+          {x(m) <= right - 64 && (
+            <text x={x(m) + 3} y={top + 8} fontSize={9} className="fill-slate-500 dark:fill-slate-400">
+              {marks.length > 1 ? formatDate(m).slice(8) : formatDate(m)}
+            </text>
+          )}
+        </g>
+      ))}
+    </>
+  );
+};
 
 /** One series over time with an optional dashed limit line; crosshair + tooltip on hover / arrow keys. */
 export const LineChart: React.FC<{
@@ -159,6 +188,7 @@ export const LineChart: React.FC<{
               </text>
             </g>
           )}
+          {points.length > 1 && <MidnightMarks from={t0 * 1000} to={t1 * 1000} x={(ms) => x(ms / 1000)} top={PAD.t} bottom={H - PAD.b} right={W - PAD.r} />}
           {points.length > 1 && <path d={path} fill="none" className="stroke-brand-500 dark:stroke-brand-400" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
           {points.length === 1 && <circle cx={x(points[0].t)} cy={y(points[0].v)} r={4} className="fill-brand-500" />}
           <text x={PAD.l} y={H - 4} className="fill-slate-500 dark:fill-slate-400" fontSize={10}>{points.length ? clock(t0) : ''}</text>

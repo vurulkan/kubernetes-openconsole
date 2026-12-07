@@ -24,7 +24,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 export function formatDateTime(value: string | number | Date, seconds = true): string {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${formatClock(d, seconds)}`;
+  return `${formatDate(d.getTime())} ${formatClock(d, seconds)}`;
 }
 
 /** The time of day only, 24 h: "23:37" (or "23:37:51"). */
@@ -32,6 +32,26 @@ export function formatClock(value: string | number | Date, seconds = false): str
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
   return `${p2(d.getHours())}:${p2(d.getMinutes())}${seconds ? `:${p2(d.getSeconds())}` : ''}`;
+}
+
+/** The local day only: "2026-12-06". */
+export function formatDate(value: number): string {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
+
+/** A chart's time: "14:05" today, "2026-12-06 14:05" on any other day (24 h ago reads as yesterday). */
+export function formatChartTime(value: number, now = Date.now()): string {
+  return formatDate(value) === formatDate(now) ? formatClock(value) : formatDateTime(value, false);
+}
+
+/** Local midnights strictly between `from` and `to` (ms): where a chart crosses into a new day. */
+export function midnightsBetween(from: number, to: number): number[] {
+  const out: number[] = [];
+  const d = new Date(from);
+  d.setHours(24, 0, 0, 0); // the next midnight
+  for (; d.getTime() < to; d.setDate(d.getDate() + 1)) out.push(d.getTime());
+  return out;
 }
 
 /** 83_000 → "1m 23s"; 3_725_000 → "1h 2m". */
