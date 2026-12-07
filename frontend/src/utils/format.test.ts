@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatClock, formatCpu, formatDateTime, formatDuration, formatMem, parseCpu, parseMem } from './format';
+import { formatBytes, formatChartTime, formatClock, formatCpu, formatDateTime, formatDuration, formatMem, midnightsBetween, parseCpu, parseMem } from './format';
 
 describe('formatBytes', () => {
   it.each([
@@ -74,5 +74,24 @@ describe('formatDateTime / formatClock', () => {
   it('dashes what is not a date', () => {
     expect(formatDateTime('nope')).toBe('—');
     expect(formatClock('')).toBe('—');
+  });
+});
+
+describe('chart times', () => {
+  // Local times, so the test holds in any time zone.
+  const now = new Date(2026, 11, 7, 10, 30).getTime();
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+
+  it('shows the date only for a time that is not today', () => {
+    expect(formatChartTime(at(7, 9, 5), now)).toBe('09:05');
+    expect(formatChartTime(at(7, 0, 0), now)).toBe('00:00');
+    expect(formatChartTime(at(6, 23, 59), now)).toBe('2026-12-06 23:59');
+  });
+
+  it('finds the midnights a range crosses', () => {
+    expect(midnightsBetween(at(6, 10, 30), now)).toEqual([at(7, 0)]); // 24h
+    expect(midnightsBetween(at(7, 4, 30), now)).toEqual([]); // 6h, same day
+    expect(midnightsBetween(at(7, 0), now)).toEqual([]); // starting at midnight: no line on the edge
+    expect(midnightsBetween(new Date(2026, 10, 30, 10, 30).getTime(), now)).toHaveLength(7); // 7d
   });
 });
