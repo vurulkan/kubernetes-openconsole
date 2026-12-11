@@ -15,6 +15,8 @@ import { Spinner } from './ui';
 import { parseCast } from '../utils/cast';
 
 const SCROLLBACK = 100_000;
+const FONT = 13;
+const MIN_FONT = 10;
 const SEARCH: ISearchOptions = {
   decorations: {
     matchBackground: '#713f12',
@@ -47,7 +49,7 @@ export const CastOutput: React.FC<{ cast: string }> = ({ cast }) => {
       cursorBlink: false,
       allowProposedApi: true, // search decorations
       fontFamily: '"Fira Code Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: 13,
+      fontSize: FONT,
       theme: { background: '#020617', foreground: '#e2e8f0', selectionBackground: 'rgba(99,102,241,0.35)' },
     });
     const fit = new FitAddon();
@@ -68,6 +70,11 @@ export const CastOutput: React.FC<{ cast: string }> = ({ cast }) => {
     let live = true;
     term.write('', () => {
       if (!live) return;
+      // A recording from a wider terminal than this box: smaller type until its columns fit
+      // (down to MIN_FONT, then the box scrolls sideways), like the player's own scaling.
+      while ((term.options.fontSize ?? FONT) > MIN_FONT && (fit.proposeDimensions()?.cols ?? term.cols) < term.cols) {
+        term.options.fontSize = (term.options.fontSize ?? FONT) - 0.5;
+      }
       const fitted = fit.proposeDimensions();
       // Rows only: changing the columns would re-wrap the output.
       if (fitted && fitted.rows > 0) term.resize(term.cols, fitted.rows);
