@@ -19,9 +19,13 @@ const FONT = 13;
 const MIN_FONT = 10;
 const SEARCH: ISearchOptions = {
   decorations: {
-    matchBackground: '#713f12',
+    // Decorations can't recolor the text (and take no alpha): a dark fill keeps every ANSI color
+    // readable, the border marks the match.
+    matchBackground: '#1e293b',
+    matchBorder: '#a16207',
     matchOverviewRuler: '#ca8a04',
-    activeMatchBackground: '#ca8a04',
+    activeMatchBackground: '#334155',
+    activeMatchBorder: '#fde047',
     activeMatchColorOverviewRuler: '#fde047',
   },
 };
