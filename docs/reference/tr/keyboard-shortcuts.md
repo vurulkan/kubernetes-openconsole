@@ -87,6 +87,14 @@ Uygulamadaki **?** listesinin aynısı. "`g` sonra `o`": `g`'ye, bir saniye içi
 | <kbd>w</kbd> | Satır sarmayı aç/kapat |
 | <kbd>⌘</kbd> sonra <kbd>F</kbd> | Logda ara |
 
+## Kayıt oynatıcı {#recording-player}
+
+| Tuşlar | Ne yapar |
+|---|---|
+| <kbd>⌘</kbd> sonra <kbd>F</kbd> | Tüm çıktı: kayıtta ara |
+| <kbd>↵</kbd> ya da <kbd>⇧ ↵</kbd> | Sonraki / önceki eşleşme |
+| <kbd>Esc</kbd> | Arama kutusunu kapat (tekrar: oynatıcıyı kapat) |
+
 ## Ölçekleme modal'ı {#scale-modal}
 
 | Tuşlar | Ne yapar |

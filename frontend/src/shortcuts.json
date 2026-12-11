@@ -53,6 +53,11 @@
     {"keys": ["w"], "text": {"en": "Toggle word wrap", "tr": "Satır sarmayı aç/kapat"}},
     {"keys": ["⌘", "F"], "text": {"en": "Find in the log", "tr": "Logda ara"}}
   ]},
+  {"id": "recording", "title": {"en": "Recording player", "tr": "Kayıt oynatıcı"}, "rows": [
+    {"keys": ["⌘", "F"], "text": {"en": "Full output: find in the recording", "tr": "Tüm çıktı: kayıtta ara"}},
+    {"keys": ["↵", "⇧ ↵"], "join": "or", "text": {"en": "Next / previous match", "tr": "Sonraki / önceki eşleşme"}},
+    {"keys": ["Esc"], "text": {"en": "Close the find box (again: close the player)", "tr": "Arama kutusunu kapat (tekrar: oynatıcıyı kapat)"}}
+  ]},
   {"id": "scale", "title": {"en": "Scale modal", "tr": "Ölçekleme modal'ı"}, "rows": [
     {"keys": ["↑", "↓"], "text": {"en": "Replica ±1 (while input focused)", "tr": "Replika ±1 (input focus'luyken)"}},
     {"keys": ["⇧", "↑/↓"], "text": {"en": "Replica ±10 (while input focused)", "tr": "Replika ±10 (input focus'luyken)"}}

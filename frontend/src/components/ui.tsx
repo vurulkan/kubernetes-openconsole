@@ -608,6 +608,8 @@ interface ModalProps {
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Controls in the header band, left of the close button (e.g. a view switch). */
+  headerActions?: React.ReactNode;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   /** 'full' = 95vw × 95vh for data-dense content; 'lg' = 64rem for wide forms;
    *  'md' / 'sm' for confirmations. */
@@ -622,6 +624,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   footer,
+  headerActions,
   onKeyDown,
   size = 'full',
   closable = true,
@@ -700,15 +703,18 @@ export const Modal: React.FC<ModalProps> = ({
           <h2 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             {title}
           </h2>
-          {closable && <button
-            type="button"
-            onClick={onClose}
-            data-dialog-close
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-            aria-label={t('actions.close')}
-          >
-            <X size={18} />
-          </button>}
+          <div className="flex items-center gap-3">
+            {headerActions}
+            {closable && <button
+              type="button"
+              onClick={onClose}
+              data-dialog-close
+              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              aria-label={t('actions.close')}
+            >
+              <X size={18} />
+            </button>}
+          </div>
         </div>
         {/* The scrolling body is focusable so keyboard users can scroll it
             (content such as the shortcuts list has no focusable items). */}

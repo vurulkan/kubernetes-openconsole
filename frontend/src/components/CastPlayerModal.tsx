@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Badge, Button, Modal, Segmented, Spinner, Toggle } from './ui';
+import { Alert, Badge, Button, Modal, Spinner, Toggle } from './ui';
 import { confirm } from './ConfirmDialog';
 import { downloadRecordingCast, getRecordingCast, SessionRecording } from '../services/api';
 import { formatBytes, formatDuration, formatDateTime } from '../utils/format';
@@ -171,9 +171,9 @@ export const CastPlayerModal: React.FC<Props> = ({ recording, onClose }) => {
     );
   };
 
-  const showView = (v: string) => {
+  const showView = (v: 'play' | 'output') => {
     if (v === 'output') playerRef.current?.pause();
-    setView(v === 'output' ? 'output' : 'play');
+    setView(v);
   };
 
   const handleDownload = async () => {
@@ -189,8 +189,30 @@ export const CastPlayerModal: React.FC<Props> = ({ recording, onClose }) => {
     ? t('recordings.playerTitle', { target: `${recording.namespace}/${recording.pod}` })
     : '';
 
+  // The view is the dialog's mode, so it sits in the header and the toolbar below doesn't move.
+  const viewSwitch = recording && (
+    <div role="group" aria-label={t('recordings.view')} className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-950">
+      {(['play', 'output'] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={view === v}
+          disabled={!ready}
+          onClick={() => showView(v)}
+          className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+            view === v
+              ? 'bg-brand-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          {t(v === 'play' ? 'recordings.viewPlay' : 'recordings.viewOutput')}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <Modal open={recording !== null} onClose={onClose} title={title} size="full">
+    <Modal open={recording !== null} onClose={onClose} title={title} size="full" headerActions={viewSwitch}>
       {recording && (
         <div className="flex h-full flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -206,16 +228,6 @@ export const CastPlayerModal: React.FC<Props> = ({ recording, onClose }) => {
               {recording.truncated && <Badge variant="warning">{t('recordings.truncated')}</Badge>}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Segmented
-                label={t('recordings.view')}
-                value={view}
-                options={[
-                  ['play', t('recordings.viewPlay')],
-                  ['output', t('recordings.viewOutput')],
-                ]}
-                onChange={showView}
-                disabled={!ready}
-              />
               {view === 'play' && (
                 <>
                   <Toggle
