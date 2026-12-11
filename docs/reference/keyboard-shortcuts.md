@@ -87,6 +87,14 @@ The same list as **?** in the app. "`g` then `o`" means: press `g`, then `o` wit
 | <kbd>w</kbd> | Toggle word wrap |
 | <kbd>⌘</kbd> then <kbd>F</kbd> | Find in the log |
 
+## Recording player
+
+| Keys | Does |
+|---|---|
+| <kbd>⌘</kbd> then <kbd>F</kbd> | Full output: find in the recording |
+| <kbd>↵</kbd> or <kbd>⇧ ↵</kbd> | Next / previous match |
+| <kbd>Esc</kbd> | Close the find box (again: close the player) |
+
 ## Scale modal
 
 | Keys | Does |
