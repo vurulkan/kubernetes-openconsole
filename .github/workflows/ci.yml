@@ -201,15 +201,42 @@ jobs:
           upload-release-assets: false
       # actions/attest: without sbom-path it attests SLSA build provenance,
       # with it the SBOM (replaces attest-build-provenance / attest-sbom).
+      # Each one is tried twice, a minute apart: the public Sigstore transparency log
+      # (Rekor) sometimes answers 500, and a re-run of the job would push a new digest.
       - name: Attest build provenance
+        id: provenance
         if: steps.tags.outputs.publish == 'true'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false
+      - name: Wait before retrying
+        if: steps.provenance.outcome == 'failure'
+        run: sleep 60
+      - name: Attest build provenance (retry)
+        if: steps.provenance.outcome == 'failure'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.tags.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: false
       - name: Attest SBOM
+        id: sbom
         if: steps.tags.outputs.publish == 'true'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: false
+      - name: Wait before retrying
+        if: steps.sbom.outcome == 'failure'
+        run: sleep 60
+      - name: Attest SBOM (retry)
+        if: steps.sbom.outcome == 'failure'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.tags.outputs.image }}
